@@ -1,0 +1,54 @@
+Tôi đang có một đoạn mã nguồn UserService của phiên bản API đầu tiên (Bài 3). Mã này đang chạy được nhưng thiết kế còn khá thô: logic validate và xử lý lỗi đang bị gộp chung vào service, thiếu cơ chế ghi log để truy vết lỗi, và có các điểm vi phạm nguyên lý SOLID.
+
+Dưới đây là mã nguồn UserService cũ:
+package com.example.service;
+
+import com.example.model.User;
+import com.example.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+@Service
+public class UserService {
+
+    @Autowired
+    private UserRepository userRepository;
+
+    public User createUser(User user) {
+        // Validation logic rải rác và gộp chung trong service (Vi phạm Single Responsibility Principle - SRP)
+        if (user.getUsername() == null || user.getUsername().isEmpty()) {
+            throw new RuntimeException("Username không được để trống"); // Ném Exception chung chung (Bad smell)
+        }
+        if (user.getPassword() == null || user.getPassword().length() < 6) {
+            throw new RuntimeException("Password phải có ít nhất 6 ký tự");
+        }
+        if (user.getEmail() == null || !user.getEmail().contains("@")) {
+            throw new RuntimeException("Email không hợp lệ");
+        }
+
+        // Business logic
+        if (userRepository.existsByUsername(user.getUsername())) {
+            throw new RuntimeException("Username đã tồn tại"); 
+        }
+        
+        System.out.println("Bắt đầu tạo user: " + user.getUsername()); // Dùng System.out thay vì Logger (Technical Debt)
+
+        try {
+            User savedUser = userRepository.save(user);
+            System.out.println("Tạo user thành công");
+            return savedUser;
+        } catch (Exception e) {
+            System.out.println("Lỗi khi tạo user: " + e.getMessage());
+            throw new RuntimeException("Lỗi server");
+        }
+    }
+}
+
+
+Hãy đóng vai trò là một Code Reviewer chuyên nghiệp, phân tích và thực hiện Refactor lại toàn bộ mã nguồn này với các yêu cầu sau:
+1. Phân tích Code: Chỉ ra các Code Smell, Technical Debt hoặc điểm vi phạm SOLID trong code cũ.
+2. Thực hiện Refactor:
+   - Tách lớp Validation: Đưa toàn bộ logic kiểm tra dữ liệu ra khỏi Service chính.
+   - Global Exception Handler: Tạo một class @RestControllerAdvice để gom toàn bộ các lỗi (Validation, Business logic) về chung một cấu trúc trả về duy nhất (ErrorResponse DTO) giống chuẩn REST API.
+   - Thêm Logging: Bổ sung log (bằng SLF4J) tại các điểm quan trọng (bắt đầu request, khi lỗi xảy ra, khi kết thúc thành công).
+3. Báo cáo: Lập một bảng tóm tắt: "Mã nguồn trước Refactor vs Sau Refactor đã cải thiện được điều gì?".
